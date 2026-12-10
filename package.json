@@ -1,0 +1,11 @@
+{
+  "name": "mixproexpert-kp-generator",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Веб-приложение «Генератор КП МиксПроЭксперт» — Кабинет директора (Этапы 1–2)",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs"
+  }
+}

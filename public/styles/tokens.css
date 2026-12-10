@@ -1,0 +1,104 @@
+:root {
+  /* Фирменная палитра МиксПроЭксперт */
+  --ink: #132a30;
+  --deep: #1d4a53;
+  --deep-hover: #163b43;
+  --deep-surface: #173d45;
+  --deep-active: #275b66;
+  --teal: #2d616b;
+  --mist: #9dbfcc;
+  --mist-soft: #d7e5ea;
+  --paper: #f2f6f7;
+  --board: #e3ecef;
+  --surface: #ffffff;
+  --line: #d3e0e4;
+  --line-strong: #b9ccd2;
+  --muted: #536970;
+  --muted-light: #738990;
+
+  /* Семантика состояний (без случайного фиолетового) */
+  --ok-bg: #e7f4ee;
+  --ok-text: #185c3a;
+  --ok-line: #bde0ce;
+  --warn-bg: #fdf4e3;
+  --warn-text: #85520e;
+  --warn-line: #ebd1a0;
+  --danger-bg: #fbeceb;
+  --danger-text: #922b21;
+  --danger-line: #e9b9b4;
+  --info-bg: #e6f0f3;
+  --info-text: #1d4a53;
+  --info-line: #bfd4dc;
+
+  /* Типографика (только прямые начертания, без курсива) */
+  --font-display: 'Unbounded', 'Segoe UI', Arial, sans-serif;
+  --font-ui: 'Onest', 'Segoe UI', Arial, sans-serif;
+
+  /* Размеры и радиусы */
+  --sidebar-w: 252px;
+  --topbar-h: 64px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  /* Кривые переходов */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --dur-fast: 150ms;
+  --dur-mid: 220ms;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  font-style: normal;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  caret-color: var(--deep);
+}
+
+::selection {
+  background: rgba(29, 74, 83, 0.16);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+/* Тонкие фирменные скроллбары */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #c1d3d8;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9bb5be;
+}
+
+button, input, select, textarea {
+  font-family: var(--font-ui);
+  font-size: inherit;
+  color: inherit;
+  font-style: normal;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
