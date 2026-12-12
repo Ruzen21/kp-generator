@@ -36,7 +36,7 @@ export function renderTzParserView(container) {
           <div class="dropzone-icon">${icons.upload}</div>
           <div>
             <div class="dropzone-title">Перетащите файл ТЗ сюда или выберите готовый пример</div>
-            <div class="dropzone-sub">Поддерживаются TXT, MD, CSV (мгновенный локальный разбор) + загрузка DOCX/PDF (AI-извлечение подключим на Этапе 3–4)</div>
+            <div class="dropzone-sub">Поддерживаются DOCX, PDF, XLSX, TXT, MD, CSV — серверный разбор таблиц и площадей + перенос в КП</div>
           </div>
         </div>
         <div class="preset-row">
@@ -167,6 +167,30 @@ function bindTzEvents(container, calc) {
   const handleFile = (file) => {
     if (!file) return;
     const ext = file.name.split('.').pop().toLowerCase();
+    if (state.serverOnline) {
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const res = String(reader.result || '');
+        const base64 = res.includes(',') ? res.split(',')[1] : '';
+        try {
+          const resp = await fetch('./api/parse-tz', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fileName: file.name, contentBase64: base64 }),
+          });
+          const data = await resp.json();
+          if (!resp.ok) throw new Error(data.error || 'Ошибка парсинга');
+          state.tz = data.tz;
+          showToast(`Файл «${file.name}» разобран на сервере (${data.tz.zones?.length || 0} зон)`);
+          notify();
+        } catch (err) {
+          showToast(`Ошибка разбора: ${err.message}`, 'warn');
+        }
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
+
     if (['txt', 'md', 'csv'].includes(ext)) {
       const reader = new FileReader();
       reader.onload = () => {
@@ -176,10 +200,9 @@ function bindTzEvents(container, calc) {
       };
       reader.readAsText(file, 'utf-8');
     } else {
-      // Демо-извлечение для бинарных PDF/DOCX на Этапе 1–2
       const preset = file.name.toLowerCase().includes('sok') ? TZ_PRESETS.sok : TZ_PRESETS.stroydormash;
       state.tz = { ...structuredClone(preset), id: `up-${Date.now()}`, fileName: file.name };
-      showToast(`Файл «${file.name}» загружен (демо-разбор Этапа 2)`);
+      showToast(`Файл «${file.name}» загружен (полный разбор DOCX/PDF доступен при запущенном сервере)`);
       notify();
     }
   };

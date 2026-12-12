@@ -1,7 +1,7 @@
 import { COMPANY_REQUISITES, FORBIDDEN_RULES, INDUSTRIES, VERIFIED_FACTS } from '../data/company.js';
 import { escapeHtml } from '../render/format.js';
 import { icons } from '../render/icons.js';
-import { notify, showToast, state } from '../state/store.js';
+import { notify, saveContactsList, showToast, state } from '../state/store.js';
 
 export function renderKnowledgeBaseView(container) {
   const tab = state.kbTab;
@@ -38,6 +38,56 @@ export function renderKnowledgeBaseView(container) {
       } catch {
         showToast('Не удалось скопировать', 'warn');
       }
+    });
+  });
+
+  container.querySelector('#kb-add-contact')?.addEventListener('click', () => {
+    const next = [
+      ...state.contacts,
+      {
+        id: `contact-${Date.now()}`,
+        label: 'Новый менеджер',
+        name: 'Имя Фамилия',
+        role: 'менеджер по работе с клиентами «МиксПроЭксперт»',
+        phone: '+7 (___) ___-__-__',
+        email: 'kd2101@mail.ru',
+        site: 'mpe-ekb.ru',
+        quote: '«Подготовим расчёт под ваш график и обеспечим плавный запуск команды на объекте»',
+        showPhoto: false,
+      },
+    ];
+    saveContactsList(next);
+    showToast('Добавлен новый шаблон контакта');
+  });
+
+  container.querySelectorAll('[data-save-contact]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.saveContact);
+      const card = btn.closest('[data-contact-card]');
+      if (!card) return;
+      const next = structuredClone(state.contacts);
+      const item = next[idx];
+      if (!item) return;
+      item.label = card.querySelector('[data-cf="label"]')?.value?.trim() || item.label;
+      item.name = card.querySelector('[data-cf="name"]')?.value?.trim() || item.name;
+      item.role = card.querySelector('[data-cf="role"]')?.value?.trim() || '';
+      item.phone = card.querySelector('[data-cf="phone"]')?.value?.trim() || '';
+      item.email = card.querySelector('[data-cf="email"]')?.value?.trim() || '';
+      saveContactsList(next);
+      showToast('Контакт сохранён в базе');
+    });
+  });
+
+  container.querySelectorAll('[data-del-contact]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.delContact);
+      if (state.contacts.length <= 1) {
+        showToast('Должен остаться хотя бы один контакт', 'warn');
+        return;
+      }
+      const next = state.contacts.filter((_, i) => i !== idx);
+      saveContactsList(next);
+      showToast('Шаблон контакта удалён');
     });
   });
 }
@@ -150,21 +200,42 @@ function renderRequisitesTab() {
 
       <div class="kb-card" style="grid-column:1 / -1;">
         <div class="kb-card-head">
-          <div class="kb-card-title">Подпись и контакты на последнем листе КП</div>
-          <span class="badge badge-info">Утверждено директором</span>
+          <div class="kb-card-title">Шаблоны подписантов и контактов (для 10-го листа КП)</div>
+          <button type="button" class="btn btn-sm btn-primary" id="kb-add-contact">${icons.plus} Добавить контакт</button>
         </div>
-        <div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap;">
-          <img src="./img/director.png" alt="${escapeHtml(c.director)}" style="width:74px; height:92px; object-fit:cover; object-position:center 20%; border-radius:8px; border:1px solid var(--line);">
-          <div style="flex:1; min-width:240px;">
-            <div style="font-weight:600; font-size:15px; color:var(--deep);">${escapeHtml(c.director)}</div>
-            <div style="font-size:13px; color:var(--muted); margin-bottom:8px;">${escapeHtml(c.directorRole)}</div>
-            <div style="font-size:13.5px; color:var(--ink); margin-bottom:10px;">${escapeHtml(c.quote)}</div>
-            <div style="display:flex; gap:18px; flex-wrap:wrap; font-size:13px;">
-              <span><strong>Телефон:</strong> ${escapeHtml(c.phone)}</span>
-              <span><strong>Почта:</strong> ${escapeHtml(c.email)}</span>
-              <span><strong>Сайт:</strong> ${escapeHtml(c.site)}</span>
+        <div style="font-size:12.5px; color:var(--muted); margin-bottom:10px;">
+          Выберите любого сотрудника в Конструкторе КП — его ФИО, должность и телефон автоматически попадут на последний лист.
+        </div>
+        <div class="kb-contacts-grid">
+          ${state.contacts.map((ct, idx) => `
+            <div class="kb-contact-edit" data-contact-card="${idx}">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                <input class="input" style="height:32px; font-weight:600;" data-cf="label" value="${escapeHtml(ct.label)}" placeholder="Название шаблона">
+                <div style="display:flex; gap:4px;">
+                  <button type="button" class="btn btn-sm btn-subtle" data-save-contact="${idx}">Сохранить</button>
+                  ${ct.id !== 'director' ? `<button type="button" class="btn btn-sm btn-icon" data-del-contact="${idx}" title="Удалить">${icons.trash}</button>` : ''}
+                </div>
+              </div>
+              <div class="form-grid" style="margin-top:6px;">
+                <div class="field">
+                  <label>ФИО / название в КП</label>
+                  <input class="input" style="height:32px;" data-cf="name" value="${escapeHtml(ct.name)}">
+                </div>
+                <div class="field">
+                  <label>Должность</label>
+                  <input class="input" style="height:32px;" data-cf="role" value="${escapeHtml(ct.role || '')}">
+                </div>
+                <div class="field">
+                  <label>Телефон</label>
+                  <input class="input" style="height:32px;" data-cf="phone" value="${escapeHtml(ct.phone || '')}">
+                </div>
+                <div class="field">
+                  <label>Почта</label>
+                  <input class="input" style="height:32px;" data-cf="email" value="${escapeHtml(ct.email || '')}">
+                </div>
+              </div>
             </div>
-          </div>
+          `).join('')}
         </div>
       </div>
     </div>

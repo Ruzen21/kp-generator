@@ -297,6 +297,97 @@
 .a4-doc .extra li b { color: var(--a4-deep); font-weight: 600; }
 .a4-doc .extra li::before { content: ''; position: absolute; left: 0; top: 1.4mm; width: 1.6mm; height: 1.6mm; background: var(--a4-mist); border-radius: 50%; }
 .a4-doc .extra .note { font-size: 7.8pt; color: var(--a4-muted); line-height: 1.32; margin-top: 1mm; }
+.a4-doc .extra.extra-compact { margin-top: 5mm; }
+.a4-doc .extra.extra-compact li { font-size: 8.1pt; padding: 0 0 1.8mm 3.6mm; }
+
+/* 8б. Три пакета КП (Эконом / Стандарт / Премиум) */
+.a4-doc .pkg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4mm;
+  margin-top: 6mm;
+  align-items: stretch;
+}
+.a4-doc .pkg-card {
+  border: 0.35mm solid var(--a4-line);
+  border-radius: 2.5mm;
+  padding: 4.5mm 4mm 4mm;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+}
+.a4-doc .pkg-card.recommended {
+  border: 0.65mm solid var(--a4-deep);
+  background: #f5f9fa;
+}
+.a4-doc .pkg-badge {
+  display: inline-block;
+  font-size: 7pt;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--a4-teal);
+  background: #e4eff2;
+  padding: 0.9mm 2.2mm;
+  border-radius: 999px;
+  margin-bottom: 2.2mm;
+}
+.a4-doc .pkg-card.recommended .pkg-badge {
+  background: var(--a4-deep);
+  color: #ffffff;
+}
+.a4-doc .pkg-top h3 {
+  font-size: 12.5pt;
+  margin-bottom: 1.5mm;
+  color: var(--a4-deep);
+}
+.a4-doc .pkg-sub {
+  font-size: 8pt;
+  color: var(--a4-muted);
+  line-height: 1.32;
+  min-height: 11mm;
+}
+.a4-doc .pkg-price-box {
+  margin: 3.5mm 0 3mm;
+  padding: 2.8mm 0;
+  border-top: 0.3mm solid var(--a4-line);
+  border-bottom: 0.3mm solid var(--a4-line);
+}
+.a4-doc .pkg-price {
+  font-size: 13.5pt;
+  color: var(--a4-deep);
+  line-height: 1.15;
+}
+.a4-doc .pkg-tax {
+  font-size: 7.4pt;
+  color: var(--a4-muted);
+  margin-top: 0.8mm;
+}
+.a4-doc .pkg-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2mm;
+}
+.a4-doc .pkg-list li {
+  font-size: 8.2pt;
+  line-height: 1.32;
+  color: var(--a4-ink);
+  padding-left: 3.6mm;
+  position: relative;
+}
+.a4-doc .pkg-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 1.4mm;
+  width: 1.5mm;
+  height: 1.5mm;
+  border-radius: 50%;
+  background: var(--a4-teal);
+}
 
 /* 9. Запуск */
 .a4-doc .timeline { margin-top: 8mm; }
@@ -317,6 +408,7 @@
 .a4-doc .cta h2 { color: #ffffff; font-size: 22pt; max-width: 172mm; }
 .a4-doc .cta .sub { color: var(--a4-mist); margin-top: 3.5mm; font-size: 10.3pt; max-width: 165mm; }
 .a4-doc .sign { margin-top: auto; display: grid; grid-template-columns: 62mm 1fr; gap: 7mm; align-items: center; }
+.a4-doc .sign.sign-no-photo { grid-template-columns: 1fr; max-width: 155mm; border-left: 0.8mm solid var(--a4-mist); padding-left: 5.5mm; }
 .a4-doc .sign img { width: 62mm; height: 78mm; object-fit: cover; object-position: center 20%; border-radius: 2mm; display: block; }
 .a4-doc .sign .q { font-family: var(--a4-display); font-weight: 400; font-size: 12.5pt; line-height: 1.35; color: #ffffff; }
 .a4-doc .sign .who { margin-top: 3mm; font-size: 9.4pt; color: var(--a4-mist); }

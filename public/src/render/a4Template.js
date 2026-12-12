@@ -1,5 +1,7 @@
 import { COMPANY_REQUISITES, INDUSTRIES } from '../data/company.js';
+import { buildDefaultPackages } from '../data/proposals.js';
 import { calcEstimate, escapeHtml, formatMoney, nbsp } from './format.js';
+import { getResolvedContact } from '../state/store.js';
 
 export function runGuardrails(proposal) {
   const calc = calcEstimate(proposal);
@@ -9,6 +11,13 @@ export function runGuardrails(proposal) {
     ok: true,
     text: 'На обложке нет цены — стоимость появляется только на листе сметы.',
   });
+
+  if (!proposal.clientName?.trim()) {
+    checks.push({
+      ok: false,
+      text: 'Не заполнено название клиента — впишите вручную или надиктуйте ИИ-помощнику.',
+    });
+  }
 
   if (proposal.hourlyRate < 250) {
     checks.push({
@@ -22,7 +31,7 @@ export function runGuardrails(proposal) {
     });
   }
 
-  if (calc.floorPrice > calc.total) {
+  if (calc.total > 0 && calc.floorPrice > calc.total) {
     checks.push({
       ok: false,
       text: `Порог торга (${formatMoney(calc.floorPrice, 0)}) выше итоговой цены КП (${formatMoney(calc.total, 0)}).`,
@@ -66,7 +75,9 @@ export function getProposalPages(proposal) {
   const ind = INDUSTRIES[proposal.industry] || INDUSTRIES.factory;
   const calc = calcEstimate(proposal);
   const opts = proposal.options || {};
-  const footTitle = `Коммерческое предложение для ${proposal.clientName}`;
+  const displayClient = proposal.clientName?.trim() || 'нового клиента';
+  const displayObject = proposal.objectLabel?.trim() || 'объект заказчика';
+  const footTitle = `Коммерческое предложение для ${displayClient}`;
   const pages = [];
 
   const payPageNum = opts.includePayPage ? 7 : null;
@@ -81,8 +92,8 @@ export function getProposalPages(proposal) {
         <div class="cover-body">
           <img class="cover-logo" src="./img/logo-dark.svg" alt="MixProExpert">
           <div class="cover-for">Коммерческое предложение</div>
-          <h1>${nbsp(proposal.coverTitle)}</h1>
-          <p class="cover-sub">${nbsp(proposal.coverSubtitle)}</p>
+          <h1>${nbsp(proposal.coverTitle || 'Разработка и внедрение единой системы управления уборочным процессом')}</h1>
+          <p class="cover-sub">${nbsp(proposal.coverSubtitle || '')}</p>
           <div class="cover-meta">
             <div><b>С&nbsp;2015&nbsp;года</b>работаем на&nbsp;крупных объектах</div>
             <div><b>250+ клиентов</b>в&nbsp;разных отраслях</div>
@@ -103,8 +114,8 @@ export function getProposalPages(proposal) {
         <div class="pad">
           <h2>Что&nbsp;происходит сейчас</h2>
           <div class="stakes">
-            <b>${nbsp(proposal.stakesTitle)}</b>
-            <p>${nbsp(proposal.stakesText)}</p>
+            <b>${nbsp(proposal.stakesTitle || '')}</b>
+            <p>${nbsp(proposal.stakesText || '')}</p>
           </div>
           <p class="lead">На&nbsp;текущий момент качество уборки на&nbsp;объекте требует системного подхода. Как&nbsp;показывает практика, в&nbsp;таких ситуациях обычно наблюдаются следующие проблемы:</p>
           <div class="sympt">
@@ -237,7 +248,7 @@ export function getProposalPages(proposal) {
       <section class="a4-page">
         <div class="pad">
           <h2>Что&nbsp;вы получите</h2>
-          <p class="lead">Берём на&nbsp;себя комплексную уборку объекта (${escapeHtml(proposal.objectLabel)}): персонал, инвентарь, химию и&nbsp;контроль качества.</p>
+          <p class="lead">Берём на&nbsp;себя комплексную уборку объекта (${escapeHtml(displayObject)}): персонал, инвентарь, химию и&nbsp;контроль качества.</p>
           <div class="bgrid">
             <ul class="outcomes">
               ${(proposal.outcomes || []).map((o) => `<li><b>${nbsp(o.title)}</b><span>${nbsp(o.text)}</span></li>`).join('')}
@@ -372,23 +383,7 @@ export function getProposalPages(proposal) {
     });
   }
 
-  // 8 (или 7). Стоимость обслуживания
-  const rowsHtml = (proposal.estimateItems || []).map((item) => {
-    const notePart = item.note ? `<small>${escapeHtml(item.note)}</small>` : '';
-    if (opts.showLineAmounts) {
-      return `<tr><td>${escapeHtml(item.name)}${notePart}</td><td>${formatMoney(item.amount)}</td></tr>`;
-    }
-    return `<tr><td colspan="2">${escapeHtml(item.name)}${notePart}</td></tr>`;
-  }).join('');
-
-  const totalsHtml = calc.isNds
-    ? `
-      <tr class="sub"><td>Итого без&nbsp;НДС</td><td>${formatMoney(calc.subtotal)}</td></tr>
-      <tr><td>НДС 22%</td><td>${formatMoney(calc.nds)}</td></tr>
-      <tr class="grand"><td>Итого в&nbsp;месяц с&nbsp;НДС</td><td>${formatMoney(calc.total)}</td></tr>`
-    : `
-      <tr class="grand"><td>Итого в&nbsp;месяц без&nbsp;НДС (ИП)</td><td>${formatMoney(calc.total)}</td></tr>`;
-
+  // 8 (или 7). Стоимость обслуживания — Одна смета ИЛИ Три пакета
   const extraItems = [
     opts.fastReplace2h
       ? '<b>Собственная база более 1&nbsp;000&nbsp;соискателей.</b> Обеспечиваем выход подменного сотрудника в&nbsp;течение 2&nbsp;часов при&nbsp;невыходе.'
@@ -414,22 +409,73 @@ export function getProposalPages(proposal) {
     '<b>Страхование ответственности.</b> По&nbsp;требованию заказчика оформим страхование гражданской ответственности.',
   ];
 
+  const isPackagesMode = proposal.pricingMode === 'packages';
+  let costMainHtml = '';
+
+  if (isPackagesMode) {
+    const pkgs = Array.isArray(proposal.packages) && proposal.packages.length === 3
+      ? proposal.packages
+      : buildDefaultPackages(calc.total, proposal);
+    const taxNote = calc.isNds ? 'в месяц с НДС 22%' : 'в месяц без НДС (ИП)';
+
+    costMainHtml = `
+      <div class="pkg-grid">
+        ${pkgs.map((pkg) => `
+          <div class="pkg-card ${pkg.recommended ? 'recommended' : ''}">
+            <div class="pkg-top">
+              <div class="pkg-badge">${escapeHtml(pkg.badge || '')}</div>
+              <h3>${escapeHtml(pkg.name)}</h3>
+              <p class="pkg-sub">${nbsp(pkg.subtitle || '')}</p>
+            </div>
+            <div class="pkg-price-box">
+              <div class="pkg-price num">${formatMoney(pkg.price, 0)}</div>
+              <div class="pkg-tax">${taxNote}</div>
+            </div>
+            <ul class="pkg-list">
+              ${(pkg.features || []).map((f) => `<li>${nbsp(f)}</li>`).join('')}
+            </ul>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  } else {
+    const rowsHtml = (proposal.estimateItems || []).map((item) => {
+      const notePart = item.note ? `<small>${escapeHtml(item.note)}</small>` : '';
+      if (opts.showLineAmounts) {
+        return `<tr><td>${escapeHtml(item.name)}${notePart}</td><td>${formatMoney(item.amount)}</td></tr>`;
+      }
+      return `<tr><td colspan="2">${escapeHtml(item.name)}${notePart}</td></tr>`;
+    }).join('');
+
+    const totalsHtml = calc.isNds
+      ? `
+        <tr class="sub"><td>Итого без&nbsp;НДС</td><td>${formatMoney(calc.subtotal)}</td></tr>
+        <tr><td>НДС 22%</td><td>${formatMoney(calc.nds)}</td></tr>
+        <tr class="grand"><td>Итого в&nbsp;месяц с&nbsp;НДС</td><td>${formatMoney(calc.total)}</td></tr>`
+      : `
+        <tr class="grand"><td>Итого в&nbsp;месяц без&nbsp;НДС (ИП)</td><td>${formatMoney(calc.total)}</td></tr>`;
+
+    costMainHtml = `
+      <table class="cost">
+        <tr>${opts.showLineAmounts ? '<th>Статьи затрат</th><th>Сумма в мес.</th>' : '<th colspan="2">Статьи затрат</th>'}</tr>
+        ${rowsHtml}
+        ${totalsHtml}
+      </table>
+    `;
+  }
+
   pages.push({
-    title: 'Стоимость обслуживания',
+    title: isPackagesMode ? 'Варианты и стоимость' : 'Стоимость обслуживания',
     html: `
       <section class="a4-page">
         <div class="pad">
-          <h2>Стоимость обслуживания</h2>
-          <p class="lead">Окончательная цена в&nbsp;месяц за&nbsp;объект: ${escapeHtml(proposal.objectLabel)}.</p>
-          <table class="cost">
-            <tr>${opts.showLineAmounts ? '<th>Статьи затрат</th><th>Сумма в мес.</th>' : '<th colspan="2">Статьи затрат</th>'}</tr>
-            ${rowsHtml}
-            ${totalsHtml}
-          </table>
-          <div class="extra">
+          <h2>${isPackagesMode ? 'Варианты обслуживания' : 'Стоимость обслуживания'}</h2>
+          <p class="lead">${isPackagesMode ? `Три формата сотрудничества для объекта: ${escapeHtml(displayObject)}.` : `Окончательная цена в&nbsp;месяц за&nbsp;объект: ${escapeHtml(displayObject)}.`}</p>
+          ${costMainHtml}
+          <div class="extra ${isPackagesMode ? 'extra-compact' : ''}">
             <h3>Что&nbsp;ещё входит в&nbsp;обслуживание</h3>
             <ul>
-              ${extraItems.map((txt) => `<li>${txt}</li>`).join('')}
+              ${extraItems.slice(0, isPackagesMode ? 8 : extraItems.length).map((txt) => `<li>${txt}</li>`).join('')}
             </ul>
             ${opts.includeDosers ? '<p class="note">* Дополнительные дозаторы и пескоуловители сверх двух точек рассчитываются индивидуально.</p>' : ''}
           </div>
@@ -502,9 +548,11 @@ export function getProposalPages(proposal) {
     `,
   });
 
-  // 10 (или 9). Контакты
+  // 10 (или 9). Контакты (с выбранным подписантом)
   const lastPageNum = launchPageNum + 1;
   const reqLine = calc.isNds ? COMPANY_REQUISITES.ooo.line : COMPANY_REQUISITES.ip.line;
+  const contact = getResolvedContact(proposal);
+
   pages.push({
     title: 'Контакты и реквизиты',
     html: `
@@ -513,18 +561,18 @@ export function getProposalPages(proposal) {
           <div class="cta-in">
             <img class="cta-logo" src="./img/logo-dark.svg" alt="MixProExpert">
             <h2>Готовы приехать на&nbsp;объект и&nbsp;согласовать график, контрольные точки и&nbsp;запуск</h2>
-            <p class="sub">Чем раньше согласуем детали, тем спокойнее пройдёт подготовка команды и&nbsp;документов. Предложение действует до&nbsp;${escapeHtml(proposal.validUntilLabel)}.</p>
-            <div class="sign">
-              <img src="./img/director.png" alt="${escapeHtml(COMPANY_REQUISITES.contacts.director)}">
+            <p class="sub">Чем раньше согласуем детали, тем спокойнее пройдёт подготовка команды и&nbsp;документов. Предложение действует до&nbsp;${escapeHtml(String(proposal.validUntilLabel || '').replace(/\.+$/, ''))}.</p>
+            <div class="sign ${contact.showPhoto ? '' : 'sign-no-photo'}">
+              ${contact.showPhoto ? `<img src="./img/director.png" alt="${escapeHtml(contact.name)}">` : ''}
               <div>
-                <p class="q">${nbsp(COMPANY_REQUISITES.contacts.quote)}</p>
-                <p class="who"><b>${escapeHtml(COMPANY_REQUISITES.contacts.director)}</b>, ${escapeHtml(COMPANY_REQUISITES.contacts.directorRole)}</p>
+                <p class="q">${nbsp(contact.quote || COMPANY_REQUISITES.contacts.quote)}</p>
+                <p class="who"><b>${escapeHtml(contact.name)}</b>${contact.role ? `, ${escapeHtml(contact.role)}` : ''}</p>
               </div>
             </div>
             <div class="contacts">
-              <div>Телефон, WhatsApp, Telegram<b>${escapeHtml(COMPANY_REQUISITES.contacts.phone)}</b></div>
-              <div>Почта<b>${escapeHtml(COMPANY_REQUISITES.contacts.email)}</b></div>
-              <div>Сайт<b>${escapeHtml(COMPANY_REQUISITES.contacts.site)}</b></div>
+              <div>Телефон, WhatsApp, Telegram<b>${escapeHtml(contact.phone)}</b></div>
+              <div>Почта<b>${escapeHtml(contact.email)}</b></div>
+              <div>Сайт<b>${escapeHtml(contact.site || 'mpe-ekb.ru')}</b></div>
             </div>
           </div>
           <div class="reqs">${escapeHtml(reqLine)}</div>
@@ -555,7 +603,7 @@ export function buildStandaloneDocument(proposal, { autoPrint = false } = {}) {
 <head>
   <meta charset="utf-8">
   <base href="${escapeHtml(baseHref)}">
-  <title>КП МиксПроЭксперт — ${escapeHtml(proposal.clientName)}</title>
+  <title>КП МиксПроЭксперт — ${escapeHtml(proposal.clientName || 'Клиент')}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@400;500;600;700&display=swap" rel="stylesheet">

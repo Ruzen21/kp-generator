@@ -1,21 +1,32 @@
 import { buildStandaloneDocument, getProposalPages } from './render/a4Template.js';
 import { calcEstimate, escapeHtml, formatMoneyShort } from './render/format.js';
 import { icons } from './render/icons.js';
-import { createNewProposal, getActiveProposal, notify, openProposal, showToast, state, subscribe } from './state/store.js';
+import {
+  bootstrapFromServer,
+  createNewProposal,
+  getActiveProposal,
+  loginWithPassword,
+  notify,
+  openProposal,
+  showToast,
+  state,
+  subscribe,
+} from './state/store.js';
 import { renderBuilderView, refreshBuilderPreviewOnly } from './views/builder.js';
 import { renderHistoryView } from './views/history.js';
 import { renderKnowledgeBaseView } from './views/knowledgeBase.js';
 import { renderTzParserView } from './views/tzParser.js';
+import { renderAiDrawer } from './views/aiChat.js';
 
 const appRoot = document.getElementById('app');
+const aiRoot = document.getElementById('ai-root');
 const modalRoot = document.getElementById('modal-root');
 
 async function exportProposalPdf(proposal) {
   if (!proposal || state.exportingPdf) return;
-  const isLocalServer = ['127.0.0.1', 'localhost'].includes(window.location.hostname);
+  const canUseServerPdf = state.serverOnline;
 
-  // На статическом хостинге (GitHub Pages) открываем окно печати синхронно, чтобы браузер не блокировал popup
-  if (!isLocalServer) {
+  if (!canUseServerPdf) {
     const html = buildStandaloneDocument(proposal, { autoPrint: true });
     const win = window.open('', '_blank');
     if (win) {
@@ -34,7 +45,7 @@ async function exportProposalPdf(proposal) {
   showToast('Собираем PDF-презентацию A4…');
 
   const html = buildStandaloneDocument(proposal, { autoPrint: false });
-  const cleanClient = proposal.clientName.replace(/[«»"<>:/\\|?*]+/g, '').trim();
+  const cleanClient = (proposal.clientName || 'Клиент').replace(/[«»"<>:/\\|?*]+/g, '').trim();
   const filename = `КП МиксПроЭксперт — ${cleanClient || 'Клиент'}.pdf`;
 
   try {
@@ -44,9 +55,7 @@ async function exportProposalPdf(proposal) {
       body: JSON.stringify({ html, filename }),
     });
 
-    if (!resp.ok) {
-      throw new Error(`HTTP ${resp.status}`);
-    }
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
 
     const blob = await resp.blob();
     const url = URL.createObjectURL(blob);
@@ -72,6 +81,36 @@ async function exportProposalPdf(proposal) {
   } finally {
     notify({ exportingPdf: false });
   }
+}
+
+function renderLoginScreen() {
+  appRoot.innerHTML = `
+    <div class="login-screen">
+      <div class="login-card">
+        <img src="./img/logo.png" alt="MixProExpert" style="height:34px; margin-bottom:14px;">
+        <h1 style="font-family:var(--font-display); font-size:18px; color:var(--deep); margin:0 0 6px;">Кабинет директора</h1>
+        <p style="font-size:13px; color:var(--muted); margin:0 0 18px;">Введите пароль для доступа к базе КП и ИИ-помощнику.</p>
+        <form id="login-form" style="display:flex; flex-direction:column; gap:10px;">
+          <input type="password" id="login-pass" class="input" placeholder="Пароль доступа" required autofocus>
+          <div id="login-err" style="font-size:12.5px; color:var(--danger-text); min-height:16px;"></div>
+          <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;">Войти в кабинет</button>
+        </form>
+      </div>
+    </div>
+  `;
+  aiRoot.innerHTML = '';
+  modalRoot.innerHTML = '';
+
+  appRoot.querySelector('#login-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pass = appRoot.querySelector('#login-pass')?.value || '';
+    const errEl = appRoot.querySelector('#login-err');
+    try {
+      await loginWithPassword(pass);
+    } catch (err) {
+      if (errEl) errEl.textContent = err.message;
+    }
+  });
 }
 
 function renderSidebar() {
@@ -116,7 +155,7 @@ function renderSidebar() {
       <div class="sidebar-divider"></div>
       <div style="display:flex; align-items:center; justify-content:space-between; padding:0 10px 8px;">
         <span style="font-size:11.5px; font-weight:600; color:var(--mist);">Недавние КП</span>
-        <button type="button" id="sb-quick-new" style="border:0; background:transparent; color:var(--mist); cursor:pointer; font-size:12px; display:inline-flex; align-items:center; gap:3px;">
+        <button type="button" id="sb-quick-new" style="border:0; background:transparent; color:#ffffff; cursor:pointer; font-size:12px; font-weight:600; display:inline-flex; align-items:center; gap:3px;">
           + Новое
         </button>
       </div>
@@ -127,10 +166,10 @@ function renderSidebar() {
           const isActive = state.view === 'builder' && state.activeProposalId === p.id;
           return `
             <button type="button" class="recent-item ${isActive ? 'active' : ''}" data-recent="${p.id}">
-              <span class="recent-name">${escapeHtml(p.clientName)}</span>
+              <span class="recent-name">${escapeHtml(p.clientName?.trim() || 'Новое КП (черновик)')}</span>
               <span class="recent-meta">
                 <span>${formatMoneyShort(calc.total)}</span>
-                <span>${calc.pageCount} л.</span>
+                <span>${p.locked ? 'Защищено' : `${calc.pageCount} л.`}</span>
               </span>
             </button>
           `;
@@ -141,7 +180,7 @@ function renderSidebar() {
         <img class="profile-avatar" src="./img/director.png" alt="Дарья Куликова">
         <div class="profile-info">
           <div class="profile-name">Дарья Куликова</div>
-          <div class="profile-role">Директор · все цифры открыты</div>
+          <div class="profile-role">${state.serverOnline ? 'Сервер подключён · автосохранение' : 'Локальный режим'}</div>
         </div>
       </div>
     </aside>
@@ -160,7 +199,7 @@ function renderFullscreenModal() {
   modalRoot.innerHTML = `
     <div class="modal-backdrop" id="fs-modal" role="dialog" aria-modal="true" aria-label="Полноэкранный просмотр КП">
       <div class="modal-header">
-        <div class="modal-title">${escapeHtml(proposal.clientName)} · Полный макет (${pages.length} листов A4)</div>
+        <div class="modal-title">${escapeHtml(proposal.clientName?.trim() || 'Новое КП')} · Полный макет (${pages.length} листов A4)</div>
         <div style="display:flex; gap:10px; align-items:center;">
           <button type="button" class="btn btn-sm" id="fs-print">${icons.printer} Печать</button>
           <button type="button" class="btn btn-sm btn-primary" id="fs-pdf" style="background:#2d616b; border-color:rgba(255,255,255,0.28);">
@@ -181,15 +220,21 @@ function renderFullscreenModal() {
 }
 
 function renderApp(options = { full: true }) {
+  if (state.authRequired && !state.authenticated) {
+    renderLoginScreen();
+    return;
+  }
+
   if (options.previewOnly && state.view === 'builder') {
     const mainEl = appRoot.querySelector('.main-area');
     if (mainEl) {
       refreshBuilderPreviewOnly(mainEl);
-      // Обновляем сумму в списке «Недавние КП» слева без полной перерисовки
       const prop = getActiveProposal();
       const calc = calcEstimate(prop);
       const recentBtn = appRoot.querySelector(`[data-recent="${prop.id}"] .recent-meta span:first-child`);
       if (recentBtn) recentBtn.textContent = formatMoneyShort(calc.total);
+      const recentName = appRoot.querySelector(`[data-recent="${prop.id}"] .recent-name`);
+      if (recentName) recentName.textContent = prop.clientName?.trim() || 'Новое КП (черновик)';
       return;
     }
   }
@@ -210,7 +255,6 @@ function renderApp(options = { full: true }) {
     renderKnowledgeBaseView(mainEl);
   }
 
-  // События сайдбара
   appRoot.querySelectorAll('[data-nav]').forEach((btn) => {
     btn.addEventListener('click', () => notify({ view: btn.dataset.nav }));
   });
@@ -219,7 +263,10 @@ function renderApp(options = { full: true }) {
     btn.addEventListener('click', () => openProposal(btn.dataset.recent));
   });
 
-  appRoot.querySelector('#sb-quick-new')?.addEventListener('click', () => createNewProposal());
+  appRoot.querySelector('#sb-quick-new')?.addEventListener('click', () => {
+    createNewProposal({}, { openAi: true });
+    showToast('Создан чистый бланк КП');
+  });
 
   const searchInput = appRoot.querySelector('#sb-search');
   searchInput?.addEventListener('input', (e) => {
@@ -233,14 +280,17 @@ function renderApp(options = { full: true }) {
     }
   });
 
+  renderAiDrawer(aiRoot);
   renderFullscreenModal();
 }
 
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && state.fullscreenPreview) {
-    notify({ fullscreenPreview: false });
+  if (e.key === 'Escape') {
+    if (state.fullscreenPreview) notify({ fullscreenPreview: false });
+    else if (state.aiOpen) notify({ aiOpen: false });
   }
 });
 
 subscribe(renderApp);
 renderApp({ full: true });
+bootstrapFromServer();

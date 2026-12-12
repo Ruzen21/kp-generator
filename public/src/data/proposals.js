@@ -1,13 +1,118 @@
 import { INDUSTRIES } from './company.js';
 
+export function buildStandardEstimateItems(staff = 0, fotAmount = 0) {
+  const taxAmount = fotAmount > 0 ? Math.round(fotAmount * 0.302) : 0;
+  const clothAmount = staff > 0 ? staff * 150 : 0;
+  const equipAmount = fotAmount > 0 ? 8500 : 0;
+  const chemAmount = fotAmount > 0 ? 14500 : 0;
+  const otherAmount = fotAmount > 0 ? Math.round(fotAmount * 0.45) : 0;
+
+  return [
+    {
+      id: 'fot',
+      name: 'Фонд оплаты труда персонала и менеджера',
+      note: staff > 0 ? `${staff} клинеров и выделенный менеджер объекта` : 'клинеры на объекте и менеджер-технолог',
+      amount: fotAmount,
+    },
+    {
+      id: 'tax',
+      name: 'Налоговые взносы и отчисления с ФОТ',
+      note: 'страховые взносы и налоги за официальное трудоустройство',
+      amount: taxAmount,
+    },
+    {
+      id: 'cloth',
+      name: 'Рабочая одежда (спецодежда)',
+      note: 'брендированная форма, сменные комплекты и бейджи',
+      amount: clothAmount,
+    },
+    {
+      id: 'equip',
+      name: 'Инвентарь и оборудование',
+      note: 'тележки, мопы, профессиональный инвентарь и техника',
+      amount: equipAmount,
+    },
+    {
+      id: 'chem',
+      name: 'Химия и расходные материалы',
+      note: 'профессиональные моющие и дезсредства под тип покрытий',
+      amount: chemAmount,
+    },
+    {
+      id: 'other',
+      name: 'Прочие расходы, транспорт, налоги и рентабельность',
+      note: 'накладные, логистика, налоги и прибыль компании',
+      amount: otherAmount,
+      isMarginLine: true,
+    },
+  ];
+}
+
+export function buildDefaultPackages(baseTotal = 0, proposal = {}) {
+  const staff = Number(proposal.staffCount) || 4;
+  const ecoStaff = Math.max(1, Math.round(staff * 0.7));
+  const premStaff = Math.max(staff + 1, Math.round(staff * 1.4));
+
+  const standardPrice = baseTotal > 0 ? Math.round(baseTotal) : 0;
+  const economPrice = baseTotal > 0 ? Math.round((baseTotal * 0.82) / 1000) * 1000 : 0;
+  const premiumPrice = baseTotal > 0 ? Math.round((baseTotal * 2) / 1000) * 1000 : 0;
+
+  return [
+    {
+      id: 'econom',
+      name: 'Эконом',
+      badge: 'Базовый минимум',
+      subtitle: 'Сниженный объём работ на 30%, химия и расходники — на стороне заказчика',
+      price: economPrice,
+      recommended: false,
+      features: [
+        `${ecoStaff} спец. по уборке по базовому графику`,
+        'Химия и расходные материалы предоставляет заказчик',
+        'Поддерживающая уборка основных зон без цикличной генуборки',
+        'Плановый контроль менеджера 1 раз в неделю',
+      ],
+    },
+    {
+      id: 'standard',
+      name: 'Стандарт',
+      badge: 'Оптимальный выбор',
+      subtitle: 'Полный ежедневный цикл уборки, наша химия и трёхступенчатый контроль',
+      price: standardPrice,
+      recommended: true,
+      features: [
+        `${staff} спец. по уборке + выделенный менеджер-технолог`,
+        'Профессиональный инвентарь, тележки и химия включены',
+        'Цикличная генеральная уборка всех зон за месяц',
+        'Трёхступенчатый контроль качества и проверки аудитора',
+      ],
+    },
+    {
+      id: 'premium',
+      name: 'Премиум',
+      badge: 'Максимум под ключ',
+      subtitle: 'Расширенная команда, ежемесячные генуборки, усиленный контроль и доп. работы',
+      price: premiumPrice,
+      recommended: false,
+      features: [
+        `${premStaff} спец. по уборке + приоритетный кадровый резерв`,
+        'Всё включено: химия, расходники, техника и спецодежда',
+        'Ежемесячные комплексные генеральные уборки и мойка остекления',
+        'IT-платформа контроля с QR-кодами и онлайн-фотоотчётами',
+      ],
+    },
+  ];
+}
+
 export const INITIAL_PROPOSALS = [
   {
     id: 'stroydormash-2026-12',
     clientName: 'АО «Стройдормаш»',
     objectLabel: 'Машиностроительный завод · Алапаевск, ул. Серова, 1',
     industry: 'factory',
-    status: 'review', // draft | review | sent | approved
-    legalEntity: 'ooo', // ooo | ip
+    status: 'review',
+    locked: true,
+    legalEntity: 'ooo',
+    pricingMode: 'single',
     area: 16372.95,
     staffCount: 13,
     managerCount: 1,
@@ -55,11 +160,16 @@ export const INITIAL_PROPOSALS = [
     ],
     estimateItems: [
       { id: 'fot', name: 'Фонд оплаты труда персонала и менеджера', note: '13 клинеров (5/2 по 4 ч) и менеджер объекта', amount: 236000.00 },
+      { id: 'tax', name: 'Налоговые взносы и отчисления с ФОТ', note: 'страховые взносы за официальное трудоустройство', amount: 71272.00 },
       { id: 'cloth', name: 'Рабочая одежда', note: 'форма для сотрудников на объекте', amount: 1625.00 },
       { id: 'equip', name: 'Инвентарь и оборудование', note: 'профессиональный ручной инвентарь и тележки', amount: 9674.90 },
       { id: 'chem', name: 'Расходные материалы и чистящие средства', note: 'моющие и средства с дезэффектом для с/у и душевых', amount: 21433.01 },
-      { id: 'other', name: 'Прочие расходы', note: 'страховые взносы, накладные, транспортные, прибыль, налоги', amount: 310168.72, isMarginLine: true },
+      { id: 'other', name: 'Прочие расходы, транспорт, налоги и рентабельность', note: 'накладные, транспортные, налоги и прибыль компании', amount: 238896.72, isMarginLine: true },
     ],
+    packages: null,
+    contactId: 'director',
+    contactOverride: null,
+    chatHistory: [],
     options: {
       includePayPage: false,
       includeItPlatform: false,
@@ -76,7 +186,9 @@ export const INITIAL_PROPOSALS = [
     objectLabel: 'Смарт-офис и коворкинг · Екатеринбург, ул. Декабристов, 69',
     industry: 'office',
     status: 'review',
+    locked: true,
     legalEntity: 'ip',
+    pricingMode: 'single',
     area: 1850,
     staffCount: 2,
     managerCount: 1,
@@ -125,12 +237,16 @@ export const INITIAL_PROPOSALS = [
     estimateItems: [
       { id: 'fot', name: 'ФОТ линейного персонала', note: '1 специалист уборки + 1 кофе-леди, 12 ч ежедневно по 300 ₽/ч', amount: 216000.00 },
       { id: 'mgr', name: 'Оплата труда менеджера объекта', note: 'выделенный менеджер-технолог', amount: 10000.00 },
-      { id: 'tax', name: 'Страховые взносы и налоги с ФОТ', note: 'официальное оформление и отчисления', amount: 68930.00 },
+      { id: 'tax', name: 'Налоговые взносы и отчисления с ФОТ', note: 'официальное оформление и страховые взносы', amount: 68930.00 },
       { id: 'cloth', name: 'Спецодежда', note: 'брендированная форма и бейджи', amount: 500.00 },
       { id: 'equip', name: 'Аренда инвентаря и оборудования', note: '2 уборочные тележки, мопы, комплекты для с/у', amount: 2462.50 },
       { id: 'chem', name: 'Химия и расходные материалы', note: 'профессиональные биоразлагаемые средства', amount: 5715.33 },
       { id: 'other', name: 'Организационные, транспорт, налоги и рентабельность', note: 'накладные, УСН, транспорт и прибыль компании', amount: 169550.14, isMarginLine: true },
     ],
+    packages: null,
+    contactId: 'director',
+    contactOverride: null,
+    chatHistory: [],
     options: {
       includePayPage: true,
       includeItPlatform: true,
@@ -147,7 +263,9 @@ export const INITIAL_PROPOSALS = [
     objectLabel: '2 гипермаркета · ЦУ «Пассаж» и ТРЦ «Гринвич»',
     industry: 'retail',
     status: 'approved',
+    locked: true,
     legalEntity: 'ooo',
+    pricingMode: 'single',
     area: 11200,
     staffCount: 13,
     managerCount: 1,
@@ -196,12 +314,16 @@ export const INITIAL_PROPOSALS = [
     estimateItems: [
       { id: 'fot', name: 'Фонд оплаты труда клинеров', note: '9 клинеров днём и 4 ночью, смены по 12 часов ежедневно', amount: 1580000.00 },
       { id: 'mgr', name: 'Оплата труда менеджера-технолога', note: 'один на два адреса, 5 дней в неделю по 4 часа', amount: 95000.00 },
-      { id: 'tax', name: 'Страховые взносы с фонда оплаты труда', note: 'за клинеров и менеджера', amount: 268000.00 },
+      { id: 'tax', name: 'Налоговые взносы и отчисления с ФОТ', note: 'за клинеров и менеджера', amount: 268000.00 },
       { id: 'cloth', name: 'Спецодежда', note: 'брендированная форма и бейджи для клинеров', amount: 18500.00 },
       { id: 'equip', name: 'Техника и инвентарь', note: 'в том числе 3 поломоечные машины', amount: 195000.00 },
       { id: 'chem', name: 'Химия и расходные материалы для уборки', note: 'для обоих гипермаркетов', amount: 112000.00 },
       { id: 'other', name: 'Накладные, транспорт, налоги и прибыль компании', note: 'полное административное и логистическое сопровождение', amount: 601104.75, isMarginLine: true },
     ],
+    packages: null,
+    contactId: 'director',
+    contactOverride: null,
+    chatHistory: [],
     options: {
       includePayPage: true,
       includeItPlatform: true,
@@ -214,28 +336,33 @@ export const INITIAL_PROPOSALS = [
   },
 ];
 
-export function createProposalFromTemplate(overrides = {}) {
+/**
+ * Чистый бланк нового КП (нулевые суммы и пустые поля клиента — по запросу директора).
+ */
+export function createBlankProposal(overrides = {}) {
   const industryKey = overrides.industry || 'factory';
   const ind = INDUSTRIES[industryKey] || INDUSTRIES.factory;
-  const clientName = overrides.clientName || 'Новый клиент';
   const today = new Date();
   const formattedToday = today.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
   const valid = new Date(today.getTime() + 30 * 86400000);
   const formattedValid = valid.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
 
-  const staff = Number(overrides.staffCount) || 6;
+  const clientName = overrides.clientName ?? '';
+  const area = Number(overrides.area) || 0;
+  const staff = Number(overrides.staffCount) || 0;
   const hourly = Number(overrides.hourlyRate) || 300;
-  const estFot = staff * 4 * 22 * hourly;
-  const estOther = Math.round(estFot * 0.85);
+  const estFot = staff > 0 ? staff * 4 * 22 * hourly : 0;
 
   return {
     id: `kp-${Date.now()}`,
     clientName,
-    objectLabel: overrides.objectLabel || 'Объект клиента · Екатеринбург',
+    objectLabel: overrides.objectLabel ?? '',
     industry: industryKey,
     status: 'draft',
-    legalEntity: overrides.legalEntity || (industryKey === 'factory' ? 'ooo' : 'ip'),
-    area: Number(overrides.area) || 2500,
+    locked: false,
+    legalEntity: overrides.legalEntity || 'ooo',
+    pricingMode: overrides.pricingMode || 'single',
+    area,
     staffCount: staff,
     managerCount: 1,
     hourlyRate: hourly,
@@ -246,7 +373,9 @@ export function createProposalFromTemplate(overrides = {}) {
     startDateLabel: 'В течение 14 дней',
     marginPct: 18,
     floorPrice: 0,
-    coverTitle: `Разработка и внедрение единой системы управления уборочным процессом для ${clientName}`,
+    coverTitle: clientName
+      ? `Разработка и внедрение единой системы управления уборочным процессом для ${clientName}`
+      : 'Разработка и внедрение единой системы управления уборочным процессом',
     coverSubtitle: industryKey === 'factory'
       ? 'Цель — чистые цеха и порядок по графику без вашего участия в контроле'
       : 'Цель — стабильное качество уборки и опрятное пространство каждый день',
@@ -269,22 +398,24 @@ export function createProposalFromTemplate(overrides = {}) {
       { title: 'Стабильная команда без провалов', text: 'Официальное оформление, мотивация от качества и кадровый резерв.' },
     ],
     projectMetrics: [
-      { num: overrides.area ? `${Math.round(overrides.area).toLocaleString('ru-RU')} м²` : 'Объект', text: overrides.objectLabel || 'комплексное обслуживание' },
-      { num: `${staff} + 1`, text: `${staff} клинеров на объекте и менеджер-технолог` },
+      { num: area ? `${Math.round(area).toLocaleString('ru-RU')} м²` : '—', text: overrides.objectLabel || 'площадь объекта по ТЗ' },
+      { num: staff ? `${staff} + 1` : '—', text: 'клинеры на объекте и менеджер-технолог' },
       { num: `${hourly} ₽/ч`, text: 'рыночная ставка для удержания опытных сотрудников' },
       { num: '3 ступени', text: 'контроль качества: клинер, менеджер и аудитор' },
     ],
-    estimateItems: [
-      { id: 'fot', name: 'Фонд оплаты труда персонала и менеджера', note: `${staff} клинеров и выделенный менеджер объекта`, amount: estFot },
-      { id: 'cloth', name: 'Спецодежда', note: 'брендированная форма и бейджи', amount: staff * 150 },
-      { id: 'equip', name: 'Инвентарь и оборудование', note: 'тележки, мопы и профессиональный инвентарь', amount: 8500 },
-      { id: 'chem', name: 'Химия и расходные материалы', note: 'профессиональные моющие и дезсредства', amount: 14500 },
-      { id: 'other', name: 'Прочие расходы и рентабельность', note: 'взносы, накладные, транспорт, налоги и прибыль', amount: estOther, isMarginLine: true },
-    ],
+    estimateItems: buildStandardEstimateItems(staff, estFot),
+    packages: null,
+    contactId: 'director',
+    contactOverride: null,
+    chatHistory: [],
     options: {
       ...ind.defaultOptions,
       ...(overrides.options || {}),
     },
     updatedAt: today.toLocaleDateString('ru-RU'),
   };
+}
+
+export function createProposalFromTemplate(overrides = {}) {
+  return createBlankProposal(overrides);
 }
